@@ -25,17 +25,34 @@ model Repository {
   installationId String?
   defaultBranch  String         @default("main")
   isPrivate      Boolean        @default(false)
+
+  // --- sync/observability metadata (new) ---
+  // Drives "live-synced" UI state and lets us show a real initial-sync
+  // progress state instead of a silently-empty workspace.
+  syncStatus     String         @default("PENDING") // PENDING, SYNCING, SYNCED, FAILED
+  lastSyncedAt   DateTime?
+  syncError      String?
+
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
   userId         String
   user           User           @relation(fields: [userId], references: [id])
-  deployments    Deployment[]
-  commits        Commit[]
-  webhookEvents  WebhookEvent[]
+
+  deployments         Deployment[]
+  commits             Commit[]
+  pullRequests        PullRequest[]
+  activityEvents      ActivityEvent[]
+  webhookEvents       WebhookEvent[]
+  analystChatMessages AnalystChatMessage[]
+
+  @@index([userId])
 }
 
 model Deployment {
   id                 String          @id @default(cuid())
   repositoryId       String
-  repository         Repository      @relation(fields: [repositoryId], references: [id])
+  repository         Repository      @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   commitId           String?
   commit             Commit?         @relation(fields: [commitId], references: [id])
   branch             String
@@ -44,41 +61,93 @@ model Deployment {
   githubDeploymentId String?
   startedAt          DateTime        @default(now())
   finishedAt         DateTime?
+
   workflowRuns       WorkflowRun[]
   aiReport           AIReport?
   traceSnapshots     TraceSnapshot[]
+
+  @@index([repositoryId, startedAt])
+  @@index([githubDeploymentId])
 }
 
 model WorkflowRun {
   id           String     @id @default(cuid())
   repositoryId String
   deploymentId String
-  deployment   Deployment @relation(fields: [deploymentId], references: [id])
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   workflowName String
   status       String     // queued, in_progress, completed
   conclusion   String?    // success, failure, cancelled, timed_out
   runId        String
+  runNumber    Int?
   url          String?
   startedAt    DateTime   @default(now())
   finishedAt   DateTime?
+
+  @@unique([repositoryId, runId])
 }
 
 model Commit {
   id           String       @id @default(cuid())
   repositoryId String
-  repository   Repository   @relation(fields: [repositoryId], references: [id])
+  repository   Repository   @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   sha          String       @unique
   message      String
   author       String
   url          String?
   timestamp    DateTime
   deployments  Deployment[]
+
+  @@index([repositoryId, timestamp])
+}
+
+// New: real GitHub pull requests, so the workspace tells a real GitHub
+// story (not just raw pushes/workflow runs).
+model PullRequest {
+  id           String     @id @default(cuid())
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  number       Int
+  title        String
+  state        String     // open, closed
+  merged       Boolean    @default(false)
+  author       String
+  url          String
+  headSha      String?
+  baseBranch   String?
+  headBranch   String?
+  createdAt    DateTime
+  updatedAt    DateTime
+  mergedAt     DateTime?
+
+  @@unique([repositoryId, number])
+  @@index([repositoryId, updatedAt])
+}
+
+// New: unified activity feed row. Populated by initial sync + webhooks so
+// the repository timeline is a single ordered query instead of stitching
+// together three tables in the client.
+model ActivityEvent {
+  id           String     @id @default(cuid())
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  type         String     // COMMIT, PULL_REQUEST, WORKFLOW_RUN, DEPLOYMENT, AI_DIAGNOSIS
+  title        String
+  description  String?
+  status       String?    // SUCCESS, FAILED, IN_PROGRESS, OPEN, MERGED, CLOSED ...
+  url          String?
+  actor        String?
+  refId        String?    // id of the underlying Commit/PullRequest/WorkflowRun/Deployment
+  occurredAt   DateTime
+  createdAt    DateTime   @default(now())
+
+  @@index([repositoryId, occurredAt])
 }
 
 model AIReport {
   id             String     @id @default(cuid())
   deploymentId   String     @unique
-  deployment     Deployment @relation(fields: [deploymentId], references: [id])
+  deployment     Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   summary        String
   rootCause      String
   recommendation String
@@ -94,17 +163,33 @@ model AIReport {
 model TraceSnapshot {
   id           String     @id @default(cuid())
   deploymentId String
-  deployment   Deployment @relation(fields: [deploymentId], references: [id])
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   traceId      String
   serviceName  String
   latency      Float
   errorCount   Int
 }
 
+// New: persisted chat thread for the AI analyst workspace, scoped per
+// repository so investigations survive a page refresh and show up in the
+// activity story.
+model AnalystChatMessage {
+  id           String     @id @default(cuid())
+  repositoryId String
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  deploymentId String?
+  role         String     // user, assistant, tool
+  content      String
+  toolCalls    Json?
+  createdAt    DateTime   @default(now())
+
+  @@index([repositoryId, createdAt])
+}
+
 model WebhookEvent {
   id           String      @id @default(cuid())
   repositoryId String?
-  repository   Repository? @relation(fields: [repositoryId], references: [id])
+  repository   Repository? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   event        String
   payload      Json
   receivedAt   DateTime    @default(now())

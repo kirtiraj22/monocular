@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { syncRepositoryFromGitHub } from '@/services/github/sync';
 
 interface GitHubApiRepo {
   id: number;
@@ -36,14 +37,14 @@ export async function GET() {
 
     const githubRepos: GitHubApiRepo[] = await res.json();
 
-    let connectedRepoIds = new Set<string>();
+    let connectedRepoMap = new Map<string, string>();
     try {
       const dbUser = await prisma.user.findUnique({
         where: { githubId: session.user.githubId },
         include: { repositories: true },
       });
       if (dbUser?.repositories) {
-        connectedRepoIds = new Set(dbUser.repositories.map((r) => r.githubRepoId));
+        connectedRepoMap = new Map(dbUser.repositories.map((r) => [r.githubRepoId, r.id]));
       }
     } catch (dbError) {
       console.error('Database connection timed out in /api/repos:', dbError);
@@ -57,7 +58,8 @@ export async function GET() {
       isPrivate: repo.private,
       defaultBranch: repo.default_branch || 'main',
       htmlUrl: repo.html_url,
-      isConnected: connectedRepoIds.has(repo.id.toString()),
+      isConnected: connectedRepoMap.has(repo.id.toString()),
+      connectedRepositoryId: connectedRepoMap.get(repo.id.toString()) || null,
     }));
 
     return NextResponse.json({ repos });
@@ -89,8 +91,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
     }
 
-    // Handle Disconnect action if requested
     if (action === 'disconnect') {
+      // Cascade deletes (schema-level onDelete: Cascade) take care of every
+      // dependent row — commits, PRs, deployments, workflow runs, AI
+      // reports, activity events, chat history. Previously this threw a
+      // foreign-key error the moment a repo had any deployment history.
       await prisma.repository.deleteMany({
         where: {
           githubRepoId: repo.id.toString(),
@@ -100,7 +105,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, connected: false });
     }
 
-    // Connect / Upsert repository
     const savedRepo = await prisma.repository.upsert({
       where: { githubRepoId: repo.id.toString() },
       update: {
@@ -115,8 +119,20 @@ export async function POST(req: Request) {
         defaultBranch: repo.defaultBranch || 'main',
         isPrivate: repo.isPrivate ?? false,
         userId: dbUser.id,
+        syncStatus: 'PENDING',
       },
     });
+
+    // Kick off the initial sync right away so the workspace the user lands
+    // on has real commits/PRs/workflow runs instead of being empty until a
+    // webhook arrives. We await it (bounded, a handful of GitHub API calls)
+    // so the redirect target is already populated for the demo; if it fails
+    // the repo stays connected with syncStatus=FAILED and a Resync button.
+    try {
+      await syncRepositoryFromGitHub(savedRepo.id, session.accessToken);
+    } catch (syncError) {
+      console.error('[api/repos] initial sync failed (repo still connected):', syncError);
+    }
 
     return NextResponse.json({ repository: savedRepo, connected: true });
   } catch (error: unknown) {

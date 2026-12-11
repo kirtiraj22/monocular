@@ -1,0 +1,9 @@
+version: '3.8'
+
+services:
+  signoz-otel-collector:
+    image: signoz/signoz-otel-collector:latest
+    container_name: monocular-signoz-collector
+    ports:
+      - "4317:4317"
+      - "4318:4318"

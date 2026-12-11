@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Repository } from '@/generated/prisma/client';
+import { ingestCommit, ingestPullRequest, ingestWorkflowRun } from './ingest';
 
 // GitHub Payload Interfaces
 interface GitHubCommit {
@@ -15,6 +16,7 @@ interface GitHubCommit {
 
 interface GitHubWorkflowRun {
   id: number;
+  run_number?: number;
   name?: string;
   head_sha?: string;
   head_branch?: string;
@@ -25,6 +27,20 @@ interface GitHubWorkflowRun {
   updated_at?: string;
 }
 
+interface GitHubPullRequest {
+  number: number;
+  title: string;
+  state: string;
+  merged?: boolean;
+  merged_at?: string | null;
+  user?: { login?: string };
+  html_url: string;
+  head?: { sha?: string; ref?: string };
+  base?: { ref?: string };
+  created_at: string;
+  updated_at: string;
+}
+
 interface GitHubWebhookPayload {
   repository?: {
     id: number;
@@ -33,18 +49,24 @@ interface GitHubWebhookPayload {
   };
   commits?: GitHubCommit[];
   workflow_run?: GitHubWorkflowRun;
+  pull_request?: GitHubPullRequest;
 }
 
+/**
+ * services/github/webhook.ts
+ *
+ * This is now the ONLY place webhook payloads are turned into DB writes.
+ * app/api/webhooks/GitHub/route.ts (previously had its own parallel,
+ * drifted copy of this logic) just does signature verification and hands
+ * off to `handle()` below.
+ */
 export const githubWebhookService = {
   async handle(event: string, payload: GitHubWebhookPayload) {
     const githubRepoId = payload.repository?.id?.toString();
 
-    // 1. Always store raw WebhookEvent payload into DB (Phase 4)
     let repository: Repository | null = null;
     if (githubRepoId) {
-      repository = await prisma.repository.findUnique({
-        where: { githubRepoId },
-      });
+      repository = await prisma.repository.findUnique({ where: { githubRepoId } });
     }
 
     const webhookRecord = await prisma.webhookEvent.create({
@@ -57,16 +79,18 @@ export const githubWebhookService = {
 
     if (!repository) {
       console.log(`[Webhook] Event '${event}' saved for unconnected repo: ${githubRepoId}`);
-      return { success: true, message: 'Saved raw event' };
+      return { success: true, message: 'Saved raw event (repo not connected)' };
     }
 
-    // 2. Delegate to specific event processors (Phase 5)
     switch (event) {
       case 'push':
-        await this.handlePush(repository.id, payload);
+        await this.handlePush(repository, payload);
         break;
       case 'workflow_run':
         await this.handleWorkflowRun(repository, payload);
+        break;
+      case 'pull_request':
+        await this.handlePullRequest(repository, payload);
         break;
       default:
         console.log(`[Webhook] Unhandled event type '${event}' recorded.`);
@@ -76,25 +100,15 @@ export const githubWebhookService = {
     return { success: true, eventId: webhookRecord.id };
   },
 
-  async handlePush(repositoryId: string, payload: GitHubWebhookPayload) {
+  async handlePush(repository: Repository, payload: GitHubWebhookPayload) {
     const commits = payload.commits || [];
     for (const c of commits) {
-      await prisma.commit.upsert({
-        where: { sha: c.id },
-        update: {
-          message: c.message,
-          author: c.author?.name || c.author?.username || 'Unknown',
-          url: c.url,
-          timestamp: new Date(c.timestamp || Date.now()),
-        },
-        create: {
-          sha: c.id,
-          message: c.message,
-          author: c.author?.name || c.author?.username || 'Unknown',
-          url: c.url,
-          timestamp: new Date(c.timestamp || Date.now()),
-          repositoryId,
-        },
+      await ingestCommit(repository, {
+        sha: c.id,
+        message: c.message,
+        author: c.author?.name || c.author?.username || 'Unknown',
+        url: c.url,
+        timestamp: c.timestamp || new Date().toISOString(),
       });
     }
   },
@@ -103,62 +117,38 @@ export const githubWebhookService = {
     const run = payload.workflow_run;
     if (!run) return;
 
-    let commitId: string | null = null;
-    if (run.head_sha) {
-      const dbCommit = await prisma.commit.findUnique({
-        where: { sha: run.head_sha },
-      });
-      commitId = dbCommit?.id || null;
-    }
-
-    const deploymentStatus =
-      run.status === 'completed'
-        ? run.conclusion === 'success'
-          ? 'SUCCESS'
-          : 'FAILED'
-        : 'IN_PROGRESS';
-
-    let deployment = await prisma.deployment.findFirst({
-      where: {
-        repositoryId: repository.id,
-        githubDeploymentId: run.id.toString(),
-      },
+    await ingestWorkflowRun(repository, {
+      id: String(run.id),
+      runNumber: run.run_number ?? null,
+      name: run.name || 'CI/CD Workflow',
+      headSha: run.head_sha ?? null,
+      headBranch: run.head_branch || repository.defaultBranch,
+      status: run.status,
+      conclusion: run.conclusion ?? null,
+      url: run.html_url ?? null,
+      createdAt: run.created_at || new Date().toISOString(),
+      updatedAt: run.updated_at ?? null,
+      triggerAiOnFailure: true, // live event — safe to fire the analyst automatically
     });
+  },
 
-    if (!deployment) {
-      deployment = await prisma.deployment.create({
-        data: {
-          repositoryId: repository.id,
-          commitId,
-          branch: run.head_branch || repository.defaultBranch,
-          status: deploymentStatus,
-          githubDeploymentId: run.id.toString(),
-          startedAt: new Date(run.created_at || Date.now()),
-          finishedAt: run.updated_at ? new Date(run.updated_at) : null,
-        },
-      });
-    } else {
-      deployment = await prisma.deployment.update({
-        where: { id: deployment.id },
-        data: {
-          status: deploymentStatus,
-          finishedAt: run.updated_at ? new Date(run.updated_at) : null,
-        },
-      });
-    }
+  async handlePullRequest(repository: Repository, payload: GitHubWebhookPayload) {
+    const pr = payload.pull_request;
+    if (!pr) return;
 
-    await prisma.workflowRun.create({
-      data: {
-        repositoryId: repository.id,
-        deploymentId: deployment.id,
-        workflowName: run.name || 'CI/CD Workflow',
-        status: run.status,
-        conclusion: run.conclusion || null,
-        runId: run.id.toString(),
-        url: run.html_url,
-        startedAt: new Date(run.created_at || Date.now()),
-        finishedAt: run.updated_at ? new Date(run.updated_at) : null,
-      },
+    await ingestPullRequest(repository, {
+      number: pr.number,
+      title: pr.title,
+      state: pr.state,
+      merged: Boolean(pr.merged || pr.merged_at),
+      author: pr.user?.login || 'Unknown',
+      url: pr.html_url,
+      headSha: pr.head?.sha ?? null,
+      baseBranch: pr.base?.ref ?? null,
+      headBranch: pr.head?.ref ?? null,
+      createdAt: pr.created_at,
+      updatedAt: pr.updated_at,
+      mergedAt: pr.merged_at ?? null,
     });
   },
 };

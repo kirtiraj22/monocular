@@ -1,15 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import StatusBadge from '@/components/StatusBadge';
-import type { RepositoryWithRelations } from '@/services/repository';
+import SyncStatusBanner from '@/components/SyncStatusBanner';
+import RepositoryHealthPanel from '@/components/RepositoryHealthPanel';
+import ObservabilityPanel from '@/components/ObservabilityPanel';
+import RepositoryActivityTimeline, { type ActivityEventDTO } from '@/components/RepositoryActivityTimeline';
+import AIAnalystChat from '@/components/AIAnalystChat';
+import type { RepositoryWithRelations, RepositoryHealth } from '@/services/repository';
 import {
   ArrowLeft,
   GitBranch,
   GitCommit,
+  GitPullRequest,
   Rocket,
   Workflow,
   ExternalLink,
@@ -17,9 +23,12 @@ import {
   Globe,
   Radio,
   ChevronRight,
+  LayoutDashboard,
+  History,
+  Sparkles,
 } from 'lucide-react';
 
-type Tab = 'deployments' | 'commits' | 'workflows';
+type Tab = 'overview' | 'timeline' | 'deployments' | 'commits' | 'pulls' | 'workflows' | 'analyst';
 
 export default function RepositoryDetailPage() {
   const params = useParams();
@@ -27,31 +36,42 @@ export default function RepositoryDetailPage() {
   const repoId = params.id as string;
 
   const [repo, setRepo] = useState<RepositoryWithRelations | null>(null);
+  const [health, setHealth] = useState<RepositoryHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('deployments');
+  const [activeTab, setActiveTab] = useState<Tab>('overview');
 
-  useEffect(() => {
-    async function fetchRepoDetails() {
-      try {
-        const res = await fetch(`/api/repositories/${repoId}`);
-        if (!res.ok) {
-          if (res.status === 404) throw new Error('Repository not found');
-          throw new Error('Failed to fetch repository details');
-        }
-        const json = await res.json();
-        setRepo(json.repository);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'An error occurred');
-      } finally {
-        setLoading(false);
+  const fetchRepoDetails = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/repositories/${repoId}`);
+      if (!res.ok) {
+        if (res.status === 404) throw new Error('Repository not found');
+        throw new Error('Failed to fetch repository details');
       }
-    }
-
-    if (repoId) {
-      fetchRepoDetails();
+      const json = await res.json();
+      setRepo(json.repository);
+      setHealth(json.health);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setLoading(false);
     }
   }, [repoId]);
+
+  useEffect(() => {
+    if (repoId) fetchRepoDetails();
+  }, [repoId, fetchRepoDetails]);
+
+  // Light polling so a workspace mid-sync (or receiving live webhooks)
+  // updates without a manual refresh — the whole point is "watching a repo
+  // in real time".
+  useEffect(() => {
+    if (!repoId) return;
+    const interval = setInterval(() => {
+      if (repo?.syncStatus === 'SYNCING') fetchRepoDetails();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [repoId, repo?.syncStatus, fetchRepoDetails]);
 
   if (loading) {
     return (
@@ -90,16 +110,20 @@ export default function RepositoryDetailPage() {
   const allWorkflowRuns = repo.deployments.flatMap((d) => d.workflowRuns || []);
   const failedCount = repo.deployments.filter((d) => d.status === 'FAILED').length;
   const latestDeployment = repo.deployments[0];
+  const openPrCount = repo.pullRequests.filter((p) => p.state === 'open').length;
 
-  const tabs: { id: Tab; label: string; icon: React.ElementType; count: number }[] = [
+  const tabs: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'timeline', label: 'Timeline', icon: History, count: repo.activityEvents.length },
     { id: 'deployments', label: 'Deployments', icon: Rocket, count: repo.deployments.length },
     { id: 'commits', label: 'Commits', icon: GitCommit, count: repo.commits.length },
+    { id: 'pulls', label: 'Pull requests', icon: GitPullRequest, count: repo.pullRequests.length },
     { id: 'workflows', label: 'Workflow runs', icon: Workflow, count: allWorkflowRuns.length },
+    { id: 'analyst', label: 'AI analyst', icon: Sparkles },
   ];
 
   return (
     <div className="min-h-screen app-shell-bg flex flex-col">
-      {/* Blue hero band carries the repo header, matching the homepage identity */}
       <div className="hero-band pb-20">
         <Navbar variant="transparent" />
 
@@ -151,9 +175,15 @@ export default function RepositoryDetailPage() {
         </div>
       </div>
 
-      {/* Content floats up over the hero band */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 -mt-10 relative z-10 pb-16 space-y-8">
-        {/* Quick stats + latest deployment nudge */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 -mt-10 relative z-10 pb-16 space-y-6">
+        <SyncStatusBanner
+          repositoryId={repo.id}
+          syncStatus={repo.syncStatus}
+          syncError={repo.syncError}
+          lastSyncedAt={repo.lastSyncedAt ? String(repo.lastSyncedAt) : null}
+          onSynced={fetchRepoDetails}
+        />
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <StatCard label="Deployments tracked" value={repo.deployments.length} />
           <StatCard label="Failed deployments" value={failedCount} tone={failedCount > 0 ? 'rose' : 'default'} />
@@ -177,25 +207,41 @@ export default function RepositoryDetailPage() {
           )}
         </div>
 
-        {/* Tabs + content */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/80 border border-slate-200">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/80 border border-slate-200 flex-wrap">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition ${
-                  activeTab === tab.id
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
+                  activeTab === tab.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
                 <tab.icon className="w-3.5 h-3.5" />
                 {tab.label}
-                <span className="text-[11px] text-slate-400">{tab.count}</span>
+                {tab.count !== undefined && <span className="text-[11px] text-slate-400">{tab.count}</span>}
               </button>
             ))}
           </div>
+
+          {activeTab === 'overview' && health && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="space-y-5">
+                <RepositoryHealthPanel health={health} />
+                <ObservabilityPanel repositoryId={repo.id} />
+              </div>
+              <div>
+                <h4 className="text-xs uppercase tracking-wide text-slate-400 font-semibold mb-3">
+                  Recent activity
+                </h4>
+                <div className="max-h-[540px] overflow-y-auto pr-1">
+                  <RepositoryActivityTimeline events={toDTO(repo.activityEvents).slice(0, 8)} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'timeline' && <RepositoryActivityTimeline events={toDTO(repo.activityEvents)} />}
 
           {activeTab === 'deployments' && (
             <div className="space-y-3">
@@ -263,6 +309,35 @@ export default function RepositoryDetailPage() {
             </div>
           )}
 
+          {activeTab === 'pulls' && (
+            <div className="space-y-3">
+              {repo.pullRequests.length === 0 ? (
+                <EmptyState text="No pull requests synced yet." />
+              ) : (
+                repo.pullRequests.map((pr) => (
+                  <a
+                    key={pr.id}
+                    href={pr.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block p-3.5 bg-white border border-slate-200 rounded-xl hover:border-blue-300 hover:shadow-sm transition"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm text-slate-800 font-medium truncate">
+                        #{pr.number} {pr.title}
+                      </p>
+                      <StatusBadge status={pr.merged ? 'MERGED' : pr.state === 'open' ? 'OPEN' : 'CLOSED'} />
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      {pr.author} · {pr.headBranch} → {pr.baseBranch} · updated{' '}
+                      {new Date(pr.updatedAt).toLocaleDateString()}
+                    </p>
+                  </a>
+                ))
+              )}
+            </div>
+          )}
+
           {activeTab === 'workflows' && (
             <div className="space-y-3">
               {allWorkflowRuns.length === 0 ? (
@@ -274,21 +349,37 @@ export default function RepositoryDetailPage() {
                     className="p-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-4 hover:border-slate-300 transition"
                   >
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-slate-800">Run #{run.githubRunId}</p>
-                      <p className="text-xs text-slate-400">
-                        Started {new Date(run.startedAt).toLocaleString()}
+                      <p className="text-sm font-medium text-slate-800">
+                        {run.workflowName} · Run #{run.runNumber ?? run.runId}
                       </p>
+                      <p className="text-xs text-slate-400">Started {new Date(run.startedAt).toLocaleString()}</p>
                     </div>
-                    <StatusBadge status={run.status} />
+                    <StatusBadge status={run.conclusion ? (run.conclusion === 'success' ? 'SUCCESS' : 'FAILED') : run.status} />
                   </div>
                 ))
               )}
             </div>
           )}
+
+          {activeTab === 'analyst' && <AIAnalystChat repositoryId={repo.id} />}
         </div>
       </main>
     </div>
   );
+}
+
+function toDTO(events: RepositoryWithRelations['activityEvents']): ActivityEventDTO[] {
+  return events.map((e) => ({
+    id: e.id,
+    type: e.type as ActivityEventDTO['type'],
+    title: e.title,
+    description: e.description,
+    status: e.status,
+    url: e.url,
+    actor: e.actor,
+    refId: e.refId,
+    occurredAt: String(e.occurredAt),
+  }));
 }
 
 function StatCard({

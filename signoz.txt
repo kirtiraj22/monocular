@@ -1,0 +1,1088 @@
+globals.css : 
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+src/app/page.tsx : 
+'use client';
+
+import { useSession, signIn } from 'next-auth/react';
+import Link from 'next/link';
+import Navbar from '@/components/Navbar';
+import { Key, ArrowRight, ShieldCheck, Activity, Cpu, Bot, GitBranch } from 'lucide-react';
+
+export default function Home() {
+  const { data: session } = useSession();
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500/20 selection:text-emerald-400">
+      <Navbar />
+
+      <main className="flex-1 flex flex-col items-center justify-center px-6 text-center max-w-4xl mx-auto py-20">
+        {/* Badge */}
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono mb-8">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          Autonomous Deployment Telemetry & Root-Cause AI
+        </div>
+
+        {/* Heading */}
+        <h1 className="text-4xl sm:text-6xl font-extrabold text-white tracking-tight leading-tight">
+          See exactly why your <br className="hidden sm:inline" />
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-indigo-400">
+            deployments break.
+          </span>
+        </h1>
+
+        <p className="mt-6 text-base sm:text-lg text-slate-400 max-w-2xl leading-relaxed">
+          Monocular bridges GitHub Actions, SigNoz, and an autonomous SRE agent to pinpoint the
+          root cause of broken pipelines in seconds — then hands you a trace straight into SigNoz
+          to verify it yourself.
+        </p>
+
+        {/* Action Button */}
+        <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
+          {session ? (
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-3 rounded-xl transition shadow-lg shadow-emerald-500/20"
+            >
+              Go to Dashboard <ArrowRight className="w-4 h-4" />
+            </Link>
+          ) : (
+            <button
+              onClick={() => signIn('github')}
+              className="flex items-center gap-3 text-sm font-semibold bg-white hover:bg-slate-100 text-slate-950 px-6 py-3 rounded-xl transition shadow-lg shadow-white/10"
+            >
+              <Key className="w-5 h-5" />
+              Sign in with GitHub
+            </button>
+          )}
+        </div>
+
+        {/* Agent trace strip */}
+        <div className="mt-16 w-full rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-left">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-3">
+            What the agent actually does, span by span
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            {[
+              'agent.init',
+              'agent.reasoning_step',
+              'agent.tool.fetch_signoz_logs',
+              'agent.tool.fetch_git_diff',
+              'agent.llm_synthesis',
+            ].map((step, i, arr) => (
+              <span key={step} className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-emerald-400">
+                  {step}
+                </span>
+                {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-slate-700" />}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Feature Highlights */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-12 w-full border-t border-slate-800/80 pt-12 text-left">
+          <div className="p-4 rounded-xl border border-slate-800/50 bg-slate-900/30">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 mb-2" />
+            <h3 className="font-semibold text-white text-sm">GitHub Webhooks</h3>
+            <p className="text-xs text-slate-400 mt-1">Zero polling. Listens directly to push and workflow events in real time.</p>
+          </div>
+          <div className="p-4 rounded-xl border border-slate-800/50 bg-slate-900/30">
+            <Activity className="w-5 h-5 text-indigo-400 mb-2" />
+            <h3 className="font-semibold text-white text-sm">SigNoz Telemetry</h3>
+            <p className="text-xs text-slate-400 mt-1">Every webhook, DB call, and agent step is a real OTel span exported to SigNoz.</p>
+          </div>
+          <div className="p-4 rounded-xl border border-slate-800/50 bg-slate-900/30">
+            <Bot className="w-5 h-5 text-teal-400 mb-2" />
+            <h3 className="font-semibold text-white text-sm">Agent With Tools</h3>
+            <p className="text-xs text-slate-400 mt-1">The AI doesn&apos;t guess — it calls tools to pull real logs and diffs before diagnosing.</p>
+          </div>
+          <div className="p-4 rounded-xl border border-slate-800/50 bg-slate-900/30">
+            <GitBranch className="w-5 h-5 text-amber-400 mb-2" />
+            <h3 className="font-semibold text-white text-sm">One-Click Deep Link</h3>
+            <p className="text-xs text-slate-400 mt-1">Every diagnosis links straight to the exact trace in SigNoz for verification.</p>
+          </div>
+        </div>
+
+        <div className="mt-10 flex items-center gap-2 text-[11px] font-mono text-slate-600">
+          <Cpu className="w-3.5 h-3.5" />
+          Built on OpenTelemetry · Powered by SigNoz · Groq for reasoning
+        </div>
+      </main>
+    </div>
+  );
+}
+
+src/app/layout.tsx : 
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+import AuthProvider from '@/components/providers/AuthProvider';
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Create Next App",
+  description: "Generated by create next app",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
+    </html>
+  );
+}
+
+src/app/repositories/[id]/page.tsx : 
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import Navbar from '@/components/Navbar';
+import type { RepositoryWithRelations } from '@/services/repository';
+import {
+  ArrowLeft,
+  GitBranch,
+  GitCommit,
+  Rocket,
+  Workflow,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ExternalLink,
+  Lock,
+  Globe,
+} from 'lucide-react';
+
+export default function RepositoryDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const repoId = params.id as string;
+
+  const [repo, setRepo] = useState<RepositoryWithRelations | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'deployments' | 'commits' | 'workflows'>('deployments');
+
+  useEffect(() => {
+    async function fetchRepoDetails() {
+      try {
+        const res = await fetch(`/api/repositories/${repoId}`);
+        if (!res.ok) {
+          if (res.status === 404) throw new Error('Repository not found');
+          throw new Error('Failed to fetch repository details');
+        }
+        const json = await res.json();
+        setRepo(json.repository);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'An error occurred');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    if (repoId) {
+      fetchRepoDetails();
+    }
+  }, [repoId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-400 flex flex-col font-sans">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center font-mono text-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+            Loading repository telemetry...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !repo) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+        <Navbar />
+        <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-10">
+          <button
+            onClick={() => router.push('/dashboard')}
+            className="flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 transition mb-6"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+          </button>
+          <div className="bg-rose-950/40 border border-rose-800 rounded-xl p-6 text-rose-300">
+            <h2 className="text-lg font-semibold">Error Loading Telemetry</h2>
+            <p className="text-xs text-rose-400 mt-1">{error || 'Repository not found'}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // Flatten workflow runs across all deployments for easy listing
+  const allWorkflowRuns = repo.deployments.flatMap((d) => d.workflowRuns || []);
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      <Navbar />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-10 space-y-8">
+        {/* Navigation Breadcrumb */}
+        <div>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 text-xs font-mono text-slate-400 hover:text-emerald-400 transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
+          </Link>
+        </div>
+
+        {/* Repository Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+                {repo.owner} / <span className="text-emerald-400">{repo.name}</span>
+              </h1>
+              {repo.isPrivate ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 bg-amber-950/60 text-amber-400 border border-amber-800/80 rounded">
+                  <Lock className="w-3 h-3" /> Private
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded">
+                  <Globe className="w-3 h-3" /> Public
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
+              <span className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
+                <GitBranch className="w-3.5 h-3.5 text-emerald-400" />
+                {repo.defaultBranch}
+              </span>
+              <span>Updated {new Date(repo.updatedAt).toLocaleDateString()}</span>
+            </div>
+          </div>
+
+          <a
+            href={`https://github.com/${repo.owner}/${repo.name}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="self-start md:self-auto flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-white bg-slate-900 border border-slate-800 hover:border-slate-700 px-3.5 py-2 rounded-lg transition"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> View on GitHub
+          </a>
+        </div>
+
+        {/* Telemetry Tabs */}
+        <div className="space-y-6">
+          <div className="flex border-b border-slate-800 gap-6">
+            <button
+              onClick={() => setActiveTab('deployments')}
+              className={`flex items-center gap-2 pb-3 text-sm font-medium border-b-2 transition ${
+                activeTab === 'deployments'
+                  ? 'border-emerald-400 text-emerald-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Rocket className="w-4 h-4" /> Deployments ({repo.deployments.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('commits')}
+              className={`flex items-center gap-2 pb-3 text-sm font-medium border-b-2 transition ${
+                activeTab === 'commits'
+                  ? 'border-emerald-400 text-emerald-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <GitCommit className="w-4 h-4" /> Commits ({repo.commits.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('workflows')}
+              className={`flex items-center gap-2 pb-3 text-sm font-medium border-b-2 transition ${
+                activeTab === 'workflows'
+                  ? 'border-emerald-400 text-emerald-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Workflow className="w-4 h-4" /> Workflow Runs ({allWorkflowRuns.length})
+            </button>
+          </div>
+
+          {/* TAB 1: Deployments View */}
+          {activeTab === 'deployments' && (
+            <div className="space-y-4">
+              {repo.deployments.length === 0 ? (
+                <div className="p-8 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-xl text-slate-400 text-xs font-mono">
+                  No deployment records found for this repository yet.
+                </div>
+              ) : (
+                repo.deployments.map((dep) => (
+                  <div
+                    key={dep.id}
+                    className="p-4 bg-slate-900/80 border border-slate-800 rounded-xl space-y-3 hover:border-slate-700 transition"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono bg-slate-950 border border-slate-800 px-2 py-0.5 rounded text-slate-300">
+                          {dep.branch}
+                        </span>
+                        <span className="text-xs text-slate-400 font-mono">
+                          {new Date(dep.startedAt).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <StatusBadge status={dep.status} />
+                    </div>
+
+                    {dep.commit && (
+                      <div className="text-xs font-mono bg-slate-950 p-2.5 rounded border border-slate-800/80 flex items-center justify-between">
+                        <span className="text-slate-300 truncate max-w-md">{dep.commit.message}</span>
+                        <span className="text-emerald-400 font-bold ml-2">{dep.commit.sha.substring(0, 7)}</span>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: Commits View */}
+          {activeTab === 'commits' && (
+            <div className="space-y-3">
+              {repo.commits.length === 0 ? (
+                <div className="p-8 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-xl text-slate-400 text-xs font-mono">
+                  No synced commits recorded yet.
+                </div>
+              ) : (
+                repo.commits.map((commit) => (
+                  <div
+                    key={commit.id}
+                    className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl flex items-center justify-between gap-4 hover:border-slate-700 transition"
+                  >
+                    <div className="space-y-1 truncate">
+                      <p className="text-xs text-slate-200 font-medium truncate">{commit.message}</p>
+                      <p className="text-[11px] text-slate-400 font-mono">
+                        by <span className="text-slate-300">{commit.author}</span> on{' '}
+                        {new Date(commit.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono text-emerald-400 bg-slate-950 px-2.5 py-1 rounded border border-slate-800">
+                      {commit.sha.substring(0, 7)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: Workflow Runs View */}
+          {activeTab === 'workflows' && (
+            <div className="space-y-3">
+              {allWorkflowRuns.length === 0 ? (
+                <div className="p-8 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-xl text-slate-400 text-xs font-mono">
+                  No workflow runs tracked yet.
+                </div>
+              ) : (
+                allWorkflowRuns.map((run) => (
+                  <div
+                    key={run.id}
+                    className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl flex items-center justify-between gap-4 hover:border-slate-700 transition"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-200 font-mono">Run ID: #{run.githubRunId}</p>
+                      <p className="text-[11px] text-slate-400 font-mono">
+                        Started {new Date(run.startedAt).toLocaleString()}
+                      </p>
+                    </div>
+
+                    <StatusBadge status={run.status} />
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+{/* Helper component for status pill */}
+function StatusBadge({ status }: { status: string }) {
+  if (status === 'SUCCESS' || status === 'completed') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800">
+        <CheckCircle2 className="w-3 h-3" /> Success
+      </span>
+    );
+  }
+
+  if (status === 'FAILED' || status === 'failure') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-950/80 text-rose-400 border border-rose-800">
+        <XCircle className="w-3 h-3" /> Failed
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-blue-950/80 text-blue-400 border border-blue-800 animate-pulse">
+      <Clock className="w-3 h-3" /> {status}
+    </span>
+  );
+}
+
+src/app/dashboard/page.tsx : 
+'use client';
+
+import { useSession, signOut } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import Navbar from '@/components/Navbar';
+import RepoSelector from '@/components/RepoSelector';
+import { GitBranch, User as UserIcon, LogOut } from 'lucide-react';
+
+export default function DashboardPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/');
+    }
+  }, [status, router]);
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-mono text-sm">
+        <div className="flex items-center gap-3">
+          <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+          Loading Monocular session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) return null;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      <Navbar />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-10">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-8 border-b border-slate-800">
+          <div className="flex items-center gap-4">
+            {session.user?.image ? (
+              <img
+                src={session.user.image}
+                alt={session.user.name || 'User'}
+                className="w-14 h-14 rounded-full ring-2 ring-emerald-500/30"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-full bg-slate-800 flex items-center justify-center text-slate-400">
+                <UserIcon className="w-6 h-6" />
+              </div>
+            )}
+            <div>
+              <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+                Welcome back, {session.user?.name || session.user?.username}
+              </h1>
+              <p className="text-xs font-mono text-slate-400 mt-0.5">
+                GitHub ID: <span className="text-emerald-400">{session.user?.githubId}</span>
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => signOut({ callbackUrl: '/' })}
+            className="self-start md:self-auto flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-rose-400 bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-lg transition"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </button>
+        </div>
+
+        {/* Repositories Section */}
+        <div className="mt-10">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+              <GitBranch className="w-5 h-5 text-emerald-400" /> Connect Repositories
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Select repositories from your GitHub account to enable real-time telemetry and AI analysis.
+            </p>
+          </div>
+
+          <RepoSelector />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+src/app/dashboard/repositories/[id]/page.tsx : 
+import { prisma } from '@/lib/prisma';
+import { AIDiagnosisCard } from '@/components/AIDiagnosisCard';
+import { buildSigNozTraceUrl } from '@/lib/signoz-client';
+
+export default async function DeploymentPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  const deployment = await prisma.deployment.findUnique({
+    where: { id },
+    include: { aiReport: true, repository: true, commit: true },
+  });
+
+  if (!deployment) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <p className="text-slate-400 text-sm font-mono">Deployment not found</p>
+      </div>
+    );
+  }
+
+  const serializedReport = deployment.aiReport
+    ? {
+        summary: deployment.aiReport.summary,
+        rootCause: deployment.aiReport.rootCause,
+        recommendation: deployment.aiReport.recommendation,
+        traceId: deployment.aiReport.traceId,
+        model: deployment.aiReport.model,
+        toolCalls: (deployment.aiReport.toolCalls as any) ?? [],
+        createdAt: deployment.aiReport.createdAt.toISOString(),
+        signozTraceUrl: deployment.aiReport.traceId
+          ? buildSigNozTraceUrl(deployment.aiReport.traceId)
+          : null,
+      }
+    : null;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <div className="p-6 space-y-6 max-w-5xl mx-auto">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div>
+            <h1 className="text-xl font-bold text-white">
+              {deployment.repository.owner}/{deployment.repository.name}
+            </h1>
+            <p className="text-xs font-mono text-slate-500 mt-1">
+              Deployment {deployment.id} · branch {deployment.branch}
+              {deployment.commit && <> · {deployment.commit.sha.substring(0, 7)}</>}
+            </p>
+          </div>
+          <span
+            className={`px-3 py-1 text-xs font-medium rounded-full border ${
+              deployment.status === 'SUCCESS'
+                ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800'
+                : deployment.status === 'FAILED'
+                ? 'bg-rose-950/60 text-rose-400 border-rose-800'
+                : 'bg-amber-950/60 text-amber-400 border-amber-800'
+            }`}
+          >
+            {deployment.status}
+          </span>
+        </div>
+
+        {deployment.commit && (
+          <div className="text-xs font-mono bg-slate-900/80 border border-slate-800 rounded-lg p-3 text-slate-300">
+            {deployment.commit.message}
+            <span className="text-slate-500"> — {deployment.commit.author}</span>
+          </div>
+        )}
+
+        {deployment.status === 'FAILED' && (
+          <AIDiagnosisCard deploymentId={deployment.id} initialReport={serializedReport} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+src/components/AIDiagnosisCard.tsx : 
+'use client';
+
+import { useState } from 'react';
+import {
+  Sparkles,
+  AlertTriangle,
+  RefreshCw,
+  ExternalLink,
+  Wrench,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
+
+interface ToolCallLogEntry {
+  tool: 'fetch_signoz_logs' | 'fetch_git_diff';
+  args: Record<string, unknown>;
+  summary: string;
+  ok: boolean;
+}
+
+interface AIReport {
+  summary: string;
+  rootCause: string;
+  recommendation: string;
+  traceId?: string | null;
+  toolCalls?: ToolCallLogEntry[] | null;
+  model?: string | null;
+  createdAt?: string | Date;
+  signozTraceUrl?: string | null;
+}
+
+const TOOL_LABEL: Record<ToolCallLogEntry['tool'], string> = {
+  fetch_signoz_logs: 'Queried SigNoz logs',
+  fetch_git_diff: 'Fetched git diff',
+};
+
+export function AIDiagnosisCard({
+  deploymentId,
+  initialReport,
+}: {
+  deploymentId: string;
+  initialReport?: AIReport | null;
+}) {
+  const [report, setReport] = useState<AIReport | null>(initialReport || null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const triggerAnalysis = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/deployments/${deploymentId}/analyze`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Analysis failed');
+      }
+      if (data.report) setReport(data.report);
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Analysis failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!report && !loading) {
+    return (
+      <div className="rounded-xl border border-rose-900/50 bg-rose-950/20 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-medium text-rose-200">
+            <AlertTriangle className="h-4 w-4 text-rose-400" />
+            Deployment Failed
+          </div>
+          <button
+            onClick={triggerAnalysis}
+            className="flex items-center gap-1.5 rounded-lg bg-rose-900/40 hover:bg-rose-800/50 border border-rose-800/60 px-3 py-1.5 text-xs font-medium text-rose-100 transition-colors"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            Run Agent Diagnosis
+          </button>
+        </div>
+        {error && <p className="mt-2 text-xs text-rose-400 font-mono">{error}</p>}
+      </div>
+    );
+  }
+
+  const traceUrl = report?.signozTraceUrl || null;
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 text-slate-100 shadow-xl">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <div className="flex items-center gap-2 font-semibold text-emerald-400 text-sm">
+          <Sparkles className="h-4 w-4 text-emerald-400" />
+          SRE Agent Diagnosis
+          {report?.model && (
+            <span className="text-[10px] font-mono font-normal text-slate-500 bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5">
+              {report.model}
+            </span>
+          )}
+        </div>
+        <button
+          onClick={triggerAnalysis}
+          disabled={loading}
+          className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-emerald-400 transition disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'Re-analyzing…' : 'Re-run Agent Diagnosis'}
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="py-8 text-center text-sm text-slate-400 font-mono animate-pulse space-y-1">
+          <p>agent.init → fetching deployment context…</p>
+          <p className="text-xs text-slate-600">querying SigNoz &amp; git diff, then synthesizing with Groq</p>
+        </div>
+      ) : (
+        <div className="space-y-4 text-sm">
+          {error && <p className="text-xs text-rose-400 font-mono">{error}</p>}
+
+          {/* Tool call trail */}
+          {report?.toolCalls && report.toolCalls.length > 0 && (
+            <div>
+              <span className="text-xs uppercase tracking-wider text-slate-500 font-semibold flex items-center gap-1.5">
+                <Wrench className="h-3.5 w-3.5" /> Agent Tool Calls
+              </span>
+              <div className="mt-2 space-y-1.5">
+                {report.toolCalls.map((call, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start gap-2 text-xs font-mono bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5"
+                  >
+                    {call.ok ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <span className="text-slate-200">{TOOL_LABEL[call.tool] || call.tool}</span>
+                      <span className="text-slate-500"> — {call.summary}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <span className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Summary</span>
+            <p className="mt-1 text-slate-300 leading-relaxed">{report?.summary}</p>
+          </div>
+
+          <div>
+            <span className="text-xs uppercase tracking-wider text-rose-400 font-semibold">Root Cause</span>
+            <div className="mt-1 rounded-md bg-slate-950 border border-slate-800 p-3 text-slate-300 font-mono text-xs whitespace-pre-wrap">
+              {report?.rootCause}
+            </div>
+          </div>
+
+          <div>
+            <span className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Recommended Fix</span>
+            <div className="mt-1 rounded-md bg-emerald-950/20 border border-emerald-900/40 p-3 text-emerald-200">
+              <pre className="whitespace-pre-wrap font-mono text-xs">{report?.recommendation}</pre>
+            </div>
+          </div>
+
+          {traceUrl && (
+            <a
+              href={traceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-300 hover:text-indigo-200 bg-indigo-950/40 border border-indigo-900/50 px-3 py-1.5 rounded-lg transition"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Inspect full agent trace in SigNoz
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+src/components/Navbar.tsx : 
+'use client';
+
+import { useSession, signIn, signOut } from 'next-auth/react';
+import Link from 'next/link';
+import { Terminal, Key, LogOut, LayoutDashboard } from 'lucide-react';
+
+export default function Navbar() {
+  const { data: session, status } = useSession();
+
+  return (
+    <nav className="border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+        {/* Brand */}
+        <Link href="/" className="flex items-center gap-2 text-white font-bold text-lg tracking-tight">
+          <Terminal className="text-emerald-400 w-5 h-5" />
+          <span>Monocular</span>
+        </Link>
+
+        {/* Auth State Button */}
+        <div className="flex items-center gap-4">
+          {status === 'loading' ? (
+            <div className="h-9 w-28 bg-slate-800/50 animate-pulse rounded-lg" />
+          ) : session ? (
+            <div className="flex items-center gap-3">
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-2 text-xs font-medium text-slate-300 bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3 py-2 rounded-lg transition"
+              >
+                <LayoutDashboard className="w-4 h-4 text-emerald-400" />
+                Dashboard
+              </Link>
+              
+              <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+                {session.user?.image && (
+                  <img
+                    src={session.user.image}
+                    alt={session.user.name || 'User Avatar'}
+                    className="w-7 h-7 rounded-full ring-1 ring-slate-700"
+                  />
+                )}
+                <button
+                  onClick={() => signOut()}
+                  className="text-slate-400 hover:text-rose-400 p-1.5 transition"
+                  title="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => signIn('github')}
+              className="flex items-center gap-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2 rounded-lg transition shadow-sm"
+            >
+              <Key className="w-4 h-4" />
+              Sign in with GitHub
+            </button>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+src/components/RepoSelector.tsx : 
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { GitBranch, Lock, Globe, CheckCircle2, Plus, Loader2, Search, RefreshCw } from 'lucide-react';
+
+interface Repo {
+  id: string;
+  name: string;
+  owner: string;
+  fullName: string;
+  isPrivate: boolean;
+  defaultBranch: string;
+  htmlUrl: string;
+  isConnected: boolean;
+}
+
+export default function RepoSelector() {
+  const [repos, setRepos] = useState<Repo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+
+  const loadRepos = useCallback(async (isCancelled?: () => boolean) => {
+    try {
+      const res = await fetch('/api/repos', {
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+      });
+
+      if (!res.ok) {
+        throw new Error(`Server returned status ${res.status}`);
+      }
+
+      const data = await res.json();
+      if (!isCancelled?.()) {
+        if (data.repos) {
+          setRepos(data.repos);
+        } else if (data.error) {
+          setError(data.error);
+        }
+      }
+    } catch (err: unknown) {
+      if (!isCancelled?.()) {
+        console.error('Failed to load repositories:', err);
+        setError('Could not connect to server. Please try again.');
+      }
+    } finally {
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  // Initial fetch on mount
+  useEffect(() => {
+    let ignore = false;
+    loadRepos(() => ignore);
+
+    return () => {
+      ignore = true;
+    };
+  }, [loadRepos]);
+
+  // Manual retry handler (outside effect lifecycle)
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    loadRepos();
+  };
+
+  const handleConnect = async (repo: Repo) => {
+    setConnectingId(repo.id);
+    try {
+      const res = await fetch('/api/repos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repo }),
+      });
+
+      if (res.ok) {
+        setRepos((prev) =>
+          prev.map((r) => (r.id === repo.id ? { ...r, isConnected: true } : r))
+        );
+      }
+    } catch (err: unknown) {
+      console.error('Failed to connect repo', err);
+    } finally {
+      setConnectingId(null);
+    }
+  };
+
+  const filteredRepos = repos.filter((r) =>
+    r.fullName.toLowerCase().includes(search.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+        <p className="text-xs font-mono">Fetching your GitHub repositories...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-xl border border-rose-500/20 bg-rose-950/10 text-center">
+        <p className="text-xs text-rose-400 mb-3">{error}</p>
+        <button
+          onClick={handleRetry}
+          className="inline-flex items-center gap-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-lg transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Search Input */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+        <input
+          type="text"
+          placeholder="Filter repositories..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500/50 transition"
+        />
+      </div>
+
+      {/* Repo Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {filteredRepos.map((repo) => (
+          <div
+            key={repo.id}
+            className={`p-4 rounded-xl border transition flex items-center justify-between ${
+              repo.isConnected
+                ? 'bg-emerald-950/20 border-emerald-500/30'
+                : 'bg-slate-900/40 border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center gap-3 overflow-hidden pr-2">
+              <div className="p-2 rounded-lg bg-slate-800/80 text-slate-400 shrink-0">
+                <GitBranch className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="truncate">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-xs text-white truncate">
+                    {repo.fullName}
+                  </span>
+                  {repo.isPrivate ? (
+                    <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+                  ) : (
+                    <Globe className="w-3 h-3 text-slate-500 shrink-0" />
+                  )}
+                </div>
+                <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                  branch: {repo.defaultBranch}
+                </p>
+              </div>
+            </div>
+
+            {/* Status Button */}
+            {repo.isConnected ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Connected
+              </span>
+            ) : (
+              <button
+                onClick={() => handleConnect(repo)}
+                disabled={connectingId === repo.id}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg transition disabled:opacity-50 shrink-0"
+              >
+                {connectingId === repo.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                Connect
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
