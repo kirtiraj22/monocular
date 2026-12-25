@@ -1,4 +1,4 @@
-import { LandingPage } from "../features/landing/components/landing-page";
+import { LandingPage } from "../features/landing";
 
 export const metadata = {
 	title: "Monocular: your product looks better than your demo",

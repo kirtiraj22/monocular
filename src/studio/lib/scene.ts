@@ -1,44 +1,11 @@
-export type Aspect = "16:9" | "1:1" | "9:16" | "4:3";
-
-export interface Zoom {
-	id: number;
-	start: number;
-	end: number;
-	scale: number;
-	x: number;
-	y: number;
-}
-
-export interface Look {
-	background: string;
-	padding: number;
-	radius: number;
-	shadow: boolean;
-	frame: boolean;
-}
-
-export interface Source {
-	width: number;
-	height: number;
-	draw: (
-		ctx: Ctx,
-		x: number,
-		y: number,
-		width: number,
-		height: number,
-	) => void;
-}
-
-type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-export const backgrounds: Record<string, [string, string]> = {
-	Violet: ["#6366f1", "#a855f7"],
-	Sunset: ["#fb923c", "#db2777"],
-	Ocean: ["#06b6d4", "#1d4ed8"],
-	Mint: ["#34d399", "#0ea5e9"],
-	Midnight: ["#0f172a", "#475569"],
-	Paper: ["#f5f5f4", "#d6d3d1"],
-};
+import { backgrounds } from "../constants/backgrounds";
+import type {
+	Aspect,
+	Ctx,
+	Look,
+	Source,
+	Zoom,
+} from "../types";
 
 export const outputSize = (
 	aspect: Aspect,
@@ -49,9 +16,9 @@ export const outputSize = (
 		? [long, shortSide]
 		: aspect === "4:3"
 			? [(shortSide * 4) / 3, shortSide]
-		: aspect === "1:1"
-			? [shortSide, shortSide]
-			: [shortSide, long];
+			: aspect === "1:1"
+				? [shortSide, shortSide]
+				: [shortSide, long];
 };
 
 const ease = (t: number) => t * t * (3 - 2 * t);

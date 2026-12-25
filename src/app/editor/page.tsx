@@ -1,4 +1,4 @@
-import { Editor } from "../../studio/Editor";
+import { Editor } from "../../studio";
 
 export const metadata = {
 	title: "Editor | Monocular",

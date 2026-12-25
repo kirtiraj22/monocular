@@ -10,24 +10,10 @@ import {
 	canEncodeAudio,
 	canEncodeVideo,
 } from "mediabunny";
-import {
-	drawScene,
-	outputSize,
-	type Aspect,
-	type Look,
-	type Zoom,
-} from "./scene";
+import { drawScene, outputSize } from "./lib/scene";
+import type { ExportRequest } from "./types";
 
-interface Message {
-	file: File;
-	aspect: Aspect;
-	height: 1080 | 720;
-	look: Look;
-	zooms: Zoom[];
-	trim: { start: number; end: number };
-}
-
-onmessage = async ({ data }: MessageEvent<Message>) => {
+onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
 	const input = new Input({
 		source: new BlobSource(data.file),
 		formats: ALL_FORMATS,
