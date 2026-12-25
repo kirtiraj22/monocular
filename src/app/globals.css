@@ -1,6 +1,16 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  background-color: #070709;
+  color: #ffffff;
+  min-height: 100vh;
+}
+
 @theme {
 	--font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
 	--font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;

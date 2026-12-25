@@ -1,4 +1,4 @@
-export type Aspect = "16:9" | "1:1" | "9:16";
+export type Aspect = "16:9" | "1:1" | "9:16" | "4:3";
 
 export interface Zoom {
 	id: number;
@@ -47,6 +47,8 @@ export const outputSize = (
 	const long = shortSide === 1080 ? 1920 : 1280;
 	return aspect === "16:9"
 		? [long, shortSide]
+		: aspect === "4:3"
+			? [(shortSide * 4) / 3, shortSide]
 		: aspect === "1:1"
 			? [shortSide, shortSide]
 			: [shortSide, long];
@@ -115,7 +117,10 @@ export function drawScene(
 	look: Look,
 	zooms: Zoom[],
 ) {
-	const [from, to] = backgrounds[look.background] ?? backgrounds.Violet!;
+	// "#rrggbb" is a custom solid colour; anything else is a preset name.
+	const [from, to] = look.background.startsWith("#")
+		? [look.background, look.background]
+		: (backgrounds[look.background] ?? backgrounds.Violet!);
 	const gradient = ctx.createLinearGradient(0, 0, width, height);
 	gradient.addColorStop(0, from);
 	gradient.addColorStop(1, to);
