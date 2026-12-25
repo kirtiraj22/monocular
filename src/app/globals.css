@@ -1,5 +1,4 @@
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss";
 
 html,
 body,
@@ -12,14 +11,6 @@ body,
 }
 
 @theme {
-	--font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
-	--font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
-	--color-ink: #0e1b13;
-	--color-cream: #fbf5e4;
-	--color-sun: #ffe14d;
-	--color-leaf: #2b7a3f;
-	--color-sky: #58a6e8;
-	--shadow-card: 0 28px 50px -14px rgb(10 40 20 / 0.5);
-	--shadow-pill:
-		0 3px 0 rgb(14 27 19 / 0.16), 0 14px 30px rgb(10 40 20 / 0.25);
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
 }

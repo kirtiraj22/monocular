@@ -1,4 +1,3 @@
-import "./globals.css";
 import { LandingPage } from "../features/landing/components/landing-page";
 
 export const metadata = {

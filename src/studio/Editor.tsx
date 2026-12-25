@@ -27,7 +27,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 
 export function Editor() {
 	const [file, setFile] = useState<File>();
-	const [url, setUrl] = useState<string>();
+	const [url, setUrl] = useState<string | undefined>(undefined);
 	const [duration, setDuration] = useState(0);
 	const [look, setLook] = useState<Look>({
 		background: "Violet",
@@ -58,16 +58,16 @@ export function Editor() {
 	const worker = useRef<Worker>(null);
 	const stopRecording = useRef<() => Promise<void>>(null);
 	const nextId = useRef(1);
+	const sourceUrl = useRef<string | undefined>(undefined);
 	const [width, canvasHeight] = outputSize(aspect, 720);
 
-	useEffect(() => {
-		if (!file) return;
-		const source = URL.createObjectURL(file);
-		setUrl(source);
-		return () => URL.revokeObjectURL(source);
-	}, [file]);
-
-	useEffect(() => () => worker.current?.terminate(), []);
+	useEffect(
+		() => () => {
+			worker.current?.terminate();
+			if (sourceUrl.current) URL.revokeObjectURL(sourceUrl.current);
+		},
+		[],
+	);
 
 	useEffect(() => {
 		if (video.current) video.current.playbackRate = rate;
@@ -144,6 +144,10 @@ export function Editor() {
 
 	function open(picked?: File) {
 		if (!picked) return;
+		if (sourceUrl.current) URL.revokeObjectURL(sourceUrl.current);
+		const source = URL.createObjectURL(picked);
+		sourceUrl.current = source;
+		setUrl(source);
 		setFile(picked);
 		setName(picked.name);
 		setView(1);
@@ -340,7 +344,13 @@ export function Editor() {
 						<option value={1080}>1080p</option>
 						<option value={720}>720p</option>
 					</select>
-					<button type="button" className={pill} onClick={() => { setFile(undefined); setResult(undefined); }}>
+					<button type="button" className={pill} onClick={() => {
+						if (sourceUrl.current) URL.revokeObjectURL(sourceUrl.current);
+						sourceUrl.current = undefined;
+						setUrl(undefined);
+						setFile(undefined);
+						setResult(undefined);
+					}}>
 						<Icon name="plus" /> New
 					</button>
 					{exporting ? (

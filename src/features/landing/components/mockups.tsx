@@ -1,18 +1,55 @@
+"use client";
+
+import { motion } from "framer-motion";
 import { Aperture, Pause, Play, Plus } from "lucide-react";
+import { useState } from "react";
 
 const swatches = [
-	"bg-gradient-to-br from-fuchsia-400 via-indigo-500 to-teal-400",
-	"bg-gradient-to-br from-pink-200 via-fuchsia-400 to-sky-400",
-	"bg-gradient-to-br from-amber-200 via-pink-400 to-indigo-500",
-	"bg-gradient-to-br from-sky-400 via-indigo-500 to-rose-400",
-];
+	{ name: "Aurora", className: "bg-gradient-to-br from-fuchsia-400 via-indigo-500 to-teal-400" },
+	{ name: "Blossom", className: "bg-gradient-to-br from-pink-200 via-fuchsia-400 to-sky-400" },
+	{ name: "Ember", className: "bg-gradient-to-br from-amber-200 via-pink-400 to-indigo-500" },
+	{ name: "Twilight", className: "bg-gradient-to-br from-sky-400 via-indigo-500 to-rose-400" },
+] as const;
 
-function Swatches({ tile = "h-10" }: { tile?: string }) {
+const ease: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const hoverSpring = { type: "spring", stiffness: 300, damping: 25 } as const;
+
+const railContainer = {
+	hidden: {},
+	show: { transition: { staggerChildren: 0.1, delayChildren: 0.18 } },
+};
+
+const railCard = {
+	hidden: { opacity: 0, y: 24, scale: 0.98 },
+	show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.6, ease } },
+};
+
+function Swatches({
+	tile = "h-10",
+	selected = 0,
+	onSelect,
+}: {
+	tile?: string;
+	selected?: number;
+	onSelect?: (index: number) => void;
+}) {
 	return (
 		<div className="grid grid-cols-4 gap-2">
-			{swatches.map((s, i) => (
-				<span key={s} className={`rounded-lg ${tile} ${s} ${i === 0 ? "ring-2 ring-white/80" : ""}`} />
-			))}
+			{swatches.map((swatch, i) => {
+				const active = selected === i;
+				const className = `rounded-lg ${tile} ${swatch.className} ${active ? "ring-2 ring-white/80" : ""}`;
+				if (!onSelect) return <span key={swatch.name} className={className} />;
+				return (
+					<button
+						key={swatch.name}
+						type="button"
+						aria-label={`Use ${swatch.name} backdrop`}
+						aria-pressed={active}
+						onClick={() => onSelect(i)}
+						className={`${className} cursor-pointer transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400`}
+					/>
+				);
+			})}
 		</div>
 	);
 }
@@ -75,20 +112,39 @@ function AppWindow() {
 	);
 }
 
-const side = "hidden rounded-[20px] border border-white/[0.07] bg-[#111115]/90 p-4 text-[11px] text-zinc-400 opacity-75 transition hover:opacity-100 sm:block lg:col-span-3";
+const side = "hidden rounded-[20px] border border-white/[0.07] bg-[#111115]/90 p-4 text-[11px] text-zinc-400 sm:block lg:col-span-3";
 
 export function ShowcaseRail() {
-	return (
-		<div id="workflow" className="mx-auto mt-4 grid max-w-[1400px] scroll-mt-24 grid-cols-1 items-center gap-5 px-4 sm:grid-cols-2 lg:grid-cols-12">
-			<div aria-hidden className={side}>
-				<p className="mb-2">Backdrops</p>
-				<Swatches />
-				<p className="mb-2 mt-4">Zoom</p>
-				<div className={`rounded-xl p-4 ${swatches[0]}`}><AppWindow /></div>
-				<p className="mt-3 text-center">Padding 48px</p>
-			</div>
+	const [backdrop, setBackdrop] = useState(0);
+	const activeSwatch = swatches[backdrop].className;
 
-			<div aria-hidden className="min-w-0 rounded-[22px] border border-white/[0.12] bg-[#131317] p-3.5 text-[10px] text-zinc-400 shadow-[0_0_80px_-15px_rgba(99,102,241,0.3)] sm:order-first sm:col-span-2 lg:order-none lg:col-span-6">
+	return (
+		<motion.div
+			id="workflow"
+			variants={railContainer}
+			initial="hidden"
+			animate="show"
+			className="mx-auto mt-4 grid max-w-[1400px] scroll-mt-24 grid-cols-1 items-center gap-5 px-4 sm:grid-cols-2 lg:grid-cols-12"
+		>
+			<motion.div
+				variants={railCard}
+				transition={hoverSpring}
+				whileHover={{ y: -6, scale: 1.015 }}
+				className={side}
+			>
+				<p className="mb-2">Backdrops</p>
+				<Swatches selected={backdrop} onSelect={setBackdrop} />
+				<p className="mb-2 mt-4">Zoom</p>
+				<div className={`rounded-xl p-4 ${activeSwatch}`}><AppWindow /></div>
+				<p className="mt-3 text-center">Padding 48px</p>
+			</motion.div>
+
+			<motion.div
+				variants={railCard}
+				transition={hoverSpring}
+				whileHover={{ y: -6, scale: 1.015 }}
+				className="min-w-0 rounded-[22px] border border-white/[0.12] bg-[#131317] p-3.5 text-[10px] text-zinc-400 shadow-[0_0_80px_-15px_rgba(99,102,241,0.3)] sm:order-first sm:col-span-2 lg:order-none lg:col-span-6"
+			>
 				<div className="mb-3 flex items-center justify-between">
 					<span className="flex items-center gap-1 font-medium text-white"><Aperture className="size-3.5 text-indigo-400" />Monocular</span>
 					<span className="hidden sm:block">Projects / demo.mp4</span>
@@ -96,7 +152,7 @@ export function ShowcaseRail() {
 				</div>
 				<div className="flex gap-3">
 					<div className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-xl bg-black/30 p-3">
-						<div className={`rounded-lg px-[12%] pb-3 pt-6 ${swatches[0]}`}>
+						<div className={`rounded-lg px-[12%] pb-3 pt-6 ${activeSwatch}`}>
 							<AppWindow />
 							<div className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full bg-black/55 px-3 py-1 tabular-nums text-white backdrop-blur">
 								<Play className="size-2.5 fill-current" /><Pause className="size-2.5 fill-current" />00:00.0 / 00:39.9
@@ -105,7 +161,7 @@ export function ShowcaseRail() {
 					</div>
 					<div className="hidden w-28 space-y-3 md:block">
 						<p>Background</p>
-						<Swatches tile="h-5" />
+						<Swatches tile="h-5" selected={backdrop} onSelect={setBackdrop} />
 						<Slider label="Padding" fill="w-1/2" />
 						<Slider label="Corner radius" fill="w-1/4" />
 						<Toggle label="Shadow" />
@@ -113,17 +169,23 @@ export function ShowcaseRail() {
 					</div>
 				</div>
 				<div className="mt-3 border-t border-white/10 pt-2"><Tracks /></div>
-			</div>
+			</motion.div>
 
-			<div aria-hidden className={side}>
+			<motion.div
+				aria-hidden
+				variants={railCard}
+				transition={hoverSpring}
+				whileHover={{ y: -6, scale: 1.015 }}
+				className={side}
+			>
 				<p className="mb-3 flex items-center gap-1 text-white"><Aperture className="size-3.5 text-indigo-400" />Monocular</p>
 				<div className="grid aspect-video place-items-center rounded-xl bg-black/40">
 					<span className="rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 text-sm text-white">1080p 60fps</span>
 				</div>
 				<p className="my-3 tabular-nums">00:00 / 00:39</p>
 				<Tracks second={false} />
-			</div>
-		</div>
+			</motion.div>
+		</motion.div>
 	);
 }
 
